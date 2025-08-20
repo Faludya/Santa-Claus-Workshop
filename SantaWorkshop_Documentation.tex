@@ -1,0 +1,706 @@
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage{latexsym}
+\usepackage{url}
+\usepackage{hyperref}
+\usepackage{graphicx}
+\hypersetup{colorlinks=true}
+\usepackage{enumitem,amssymb}
+\newlist{todolist}{itemize}{4}
+\setlist[todolist]{label=$\square$}
+\usepackage{txfonts}
+\usepackage{clrscode3e}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{float}
+\usepackage{pgfplots}
+\usepackage{enumitem}
+\usepackage{amssymb}
+\pgfplotsset{width=10cm,compat=1.9}
+\usepgfplotslibrary{external}
+\usepackage[edges]{forest}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{wrapfig}
+\usepackage[colorinlistoftodos]{todonotes}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2
+}
+
+\lstset{style=mystyle}
+
+
+\begin{document}
+
+\title{Santa Klaus Workshop Plan \\
+\large{Group CEN3.2A, III^{rd} year, 1^{st} semester, Computers}}
+\date{\today}
+\author{Fr\u{a}sineanu Claudia Andreea}
+\maketitle
+
+\newpage
+\section{Problem statement}
+He owns a workshop that may contain multiple factories (every year he recreates the factories). He has elves in the factories creating toys, he has reindeer awaiting the toys to wrap them up in gifts and he desperately needs a workshop running (because his older workshop manager left). \\
+He instructed us to tell you the following things that he has in his workshop:
+
+\begin{enumerate}
+    %Factories
+    \item He has multiple toy \textbf{factories}: 
+    \begin{itemize}
+        \item Random number of factories (between 2-5) that create toys (he doesn’t know how many are needed until your factory plan is created and runs)
+        \item All factories are in matrix like form (random NxN, where N is between 100-500)
+        \item Each factory contains an array list with elves
+        \item Every few seconds the factory will ask all its elves their position in the factory
+        \item There can be no more than N/2 number of elves in a factory
+    \end{itemize}
+    
+    %Elves
+    \item He has \textbf{elves}. Elves are really important; they create all the nice toys. Here’s what he told us about them:
+    \begin{itemize}
+        \item Elves are spawning randomly in each factory at a random place in the factory (random time between 500-1000 milliseconds)
+        \item When elves are spawned randomly they need to tell the factory that they are there
+        \item No two elves can be on the same position
+        \item Each elf works independently of any other elf
+        \item Elves create gifts by:
+        \begin{itemize}
+            \item Moving in one direction (left, right, up, down)
+            \item When they reach a wall of the factory they move in any other direction than the wall’s
+            \item  Once they move they also create the gift
+            \item If an elf is surrounded by other elves and cannot move it stops for a random time (between 10-50 milliseconds)
+            \item When the gift is created they update their factory to know what gift they created and the factory will ask all elves to pass on the information on their location to give it to Santa
+            \item After the elf creates a gift, he needs to rest for a short while (30 milliseconds)
+            \item Elves will work like in… forever (well, at least until December 25th. As such they don't need to stop.
+        \end{itemize}
+    \end{itemize}
+    
+    %Reindeer
+    \item He also has \textbf{reindeer}:
+    \begin{itemize}
+        \item Reindeer await to receive gifts from the factory. Reindeer are available in the workshop
+        \item They can always read from the factories the number of gifts (and which gifts), but they won’t be allowed access when elves notify the factories about new gifts or when the factory itself asks the elves about new gifts
+        \item A maximum of 10 reindeer can read from a factory at a time
+        \item A random time must pass between two consecutive factory readings
+        \item Reindeer will put all gifts through a pipe to give to Santa
+        \item Multiple reindeer at the same time put the gifts while Santa reads by itself all gifts
+        \item Reindeer are known from the beginning (there are more than 8, because Santa needs backup).
+    \end{itemize}
+    
+    %Workshop
+    \item The main Santa’s \textbf{Workshop} will do the following:
+    \begin{itemize}
+        \item This workshop contains all factories
+        \item It creates the factories
+        \item It also spawns elves and gives them a random factory to work in (remember that each elf is responsible to register himself to the factory)
+    \end{itemize}
+\end{enumerate}
+
+\section{Approach}
+
+\begin{wrapfigure}{r}{0.5\textwidth}
+\centering
+\includegraphics[width=.45\linewidth]{SantaWorkflow.PNG}
+\caption{Workflow}
+\label{fig:workflow}
+\end{wrapfigure}
+
+Taking into account the problem statement, we can begin to conceptualize the foundation for this problem. The first thing that comes to mind when we want multiple entities to be able to work independently is to use threads for each of them, and restrict only certain actions (so as not to overwrite at the same time multiple variables, for example). The workflow for this entities can be found in Figure \ref{fig:workflow}. 
+
+Firstly, we will create the factories and reindeer, since they are only dependent on the workshop. After that, each factory will begin to create elves, which in turn, will create a gift after each move. It is clear that we will need threads for the factory, elves and reindeer, and the workshop will act as a wrapper, containing and creating all of the above entities. 
+
+
+It should be noted that multiple \textit{locks} will be needed, so as not to alter the state of a certain variable by having multiple threads modifying it. Thus, we can assert that the following locks will be needed: 
+
+\begin{itemize}
+\renewcommand\labelitemi{--}
+    \item a lock for limiting the access to the factory map, which is updated every time an elf moves within the factory. Because we cannot allow placement errors (i.e. two elves being on the same position) we will only allow for one elf to move at a certain time. This will ensure that under no circumstances will there be two elves occupying the same position. The lock will also be used when the elves are reporting their position, because they should not move when doing so. 
+    \item a lock for limiting access to the list of elves inside each factory. The list is used either when a new elf is created and added to it, or when the elves start to report their position. In both of these cases the list should only be accessed by one thread at a time.
+    \item a lock for limiting access to the gifts list of each factory. The list gets updated every time an elf creates a gift, and when reindeer collect said gifts. As such, the list should not be accessible by reindeer when the elves are reporting their position (because they are not allowed to move, thus are not allowed to create gifts), when a gift is created or when one reindeer is already requesting the gifts.  
+\end{itemize}
+
+In order to allow only a maximum of 10 reindeer to access a factory's gifts, a semaphore was used. This ensures that the reindeer's entrance is synchronized and that there will be no possible complications when acquiring a present.
+
+Due to the fact that the gifts must be sent concurrently to Santa, a concurrent queue was created, containing synchronized methods for adding and removing a gift from the queue. 
+
+In addition, because each entity will have a unique identifier, a static variable was used in order to keep track of all the elves from all the factories. Because the variable can be increased by multiple threads at the same time (because there can be multiple elves spawned at the same time), a lock is needed for it, ensuring that it will only attribute a corresponding id to each individual elf.
+
+\section{Projection of experimental application}
+
+The following section and figures will give further details concerning the structure and organization of the programs. Each task is divided into its own package, starting from the common, or base, workshop, and then the next four tasks. 
+
+Because all the tasks are implemented from the same base code, the hierarchies constructed below will be created for the said base code, and in the following sections each task and its modifications will be discussed in detail. 
+
+
+\subsection{High level application design}
+
+The hierarchy and organization of the problem is fairly simple, as each entity is separated into its own class, with the exception of a few auxiliary classes needed to ensure the correct functionality of the code. 
+
+Staring from the top to the bottom, we have the \textit{Main} class, whose purpose is to run inside the main methods the \textit{Santa} thread and to create the entities inside the \textit{Workshop}. The \textit{Workshop} class is responsible for creating the factories and reindeer, and start their respective threads. \textit{SantaClaus} is a class used to ensure that the gifts are consumed from the buffer. In that regard, as specified in the previous section, for the gifts there is created a \textit{GiftBuffer}, managing the functions for receiving and sending a gift. Then we have the \textit{Reindeer}, which is taking the gifts from a random factory and sending them to the buffer via TCP protocol. The \textit{Factory} class manages its elves, constructed using the class \textit{Elf}. Because each elf is defined by its position inside the factory, the class \textit{Coordinates} was created, holding the position at which an elf is at a given time.  The classes can be also found below: 
+
+%Project hierarchy 
+\begin{figure}[H]
+    \centering
+    \begin{forest}
+    forked edges,
+    for tree = {rectangle, draw, grow=east},
+    draw,
+    [P1 
+        [README.txt]
+        [Documentation.tex]
+        [Documentation.pdf]
+        [SantaClausWorkshop [ src 
+        [TCPServer]
+        [Task4]
+        [Task3]
+        [Task2]
+        [Task1]
+        [Common] ] ]
+    ]
+    \end{forest}
+    \caption{Project hierarchy\\}
+    \label{fig:projectHierarchy}
+\end{figure}
+
+%Hierarchy figure
+\begin{figure}[H]
+    \centering
+    \begin{forest}
+    forked edges,
+    for tree = {rectangle, draw, grow=east},
+    draw,
+    [Common 
+        [Workshop.java]
+        [SantaClaus.java]
+        [Reindeer]
+        [Main.java]
+        [GiftBuffer.java]
+        [Factory.java]
+        [ElfSpawner.java]
+        [Elf.java]
+        [Coordinates.java]
+    ]
+    \end{forest}
+    \caption{Common project hierarchy\\}
+    \label{fig:commonHierarchy}
+\end{figure}
+
+
+
+Before expanding on each class and its functions, it should be noted that a TCP protocol was used, where each reindeer is sending the gift to Santa through it. The server is places within a separate package, so as to be used by each task without having it copied multiple times. 
+
+%Server figure
+\begin{figure}[H]
+    \centering
+    \begin{forest}
+    forked edges,
+    for tree = {rectangle, draw, grow=east},
+    draw,
+    [TCPServer 
+        [Connection.java]
+        [TCPServer.java]
+    ]
+    \end{forest}
+    \caption{Server hierarchy\\}
+    \label{fig:serverHierarchy}
+\end{figure}
+
+\subsection{Classes}
+Below are some in-depth explanations for each class.
+
+\begin{enumerate}[label=\Roman*]
+    %Main Class
+    \item \emph{Main} \\
+    This class contains the \textit{main} method, necessary for running any Java project. 
+    \begin{enumerate}
+        \item \textit{main(String[] args)} \\
+        Here we create the \textit{GiftBuffer}, \textit{SantaClaus} thread, the \textit{Workshop} and tell the \textit{Workshop} to create its elements, as well as start the \textit{SantaClaus} thread.
+    \end{enumerate}
+    
+    %Workshop
+    \item \emph{Workshop} \\
+    This class acts as a "factory" for the rest of the entities, in that it is responsible for creating the factories, elf spawners and reindeer, and starting their threads. It has three static variables, \emph{noReindeers} and \emph{noFactories} and a volatile variable, \emph{noTotalElves}, the latter being used as a counter of all of the existing elves, so each elf can be assigned a unique identifier. 
+    \begin{enumerate}
+        %Constructor
+        \item \textit{Workshop(GiftBuffer giftBuffer)} \\
+        This is the constructor of the class. The buffer is sent so it can then be injected into the \emph{Reindeer}'s constructor
+        %createFactories
+        \item \emph{createFactories()} \\
+        A random number decides how many factories (between 2 and 5) and reindeer (between 8 and 18) are created. After that, for each factory another random number decides its size (between 100 and 500). After these variables are initialized, their threads are started. 
+        %getElvesCounterLock
+        \item \emph{getElvesCounterLock()} \\
+        The variable \emph{noTotalElves} can be modified by multiple threads at once, so a lock is necessary to ensure that it increases properly. The getter is necessary in order to obtain the lock from the \emph{Workshop}.
+    \end{enumerate}
+    
+    %Santa Claus
+    \item \emph{SantaClaus} \\
+    This class acts as a consumer for the gifts, extending the class Thread. Because they are managed through a buffer, this class' only purpose is to continuously receive the gifts from the buffer. 
+    \begin{enumerate}
+        \item \emph{SantaClaus(GiftBuffer giftBuffer)} \\
+        Constructor recieving the gift buffer.
+        \item \emph{run()} \\
+        Overrides the \emph{run()} method of the thread so that is can consume the gifts. 
+    \end{enumerate}
+    
+    %GiftBuffer
+    \item \emph{GiftBuffer} \\
+    This represents a buffer queue whose task is to ensure that the operations done on the gifts are correct. It contains two synchronized methods, along with the list of the gifts, and two variables for the head and tail of the queue. 
+    \begin{enumerate}
+        %receiveGift
+        \item \emph{receiveGift()} \\
+        This synchronized function will wait until the list of presents is no longer empty, and then will take the gifts from the buffer and notify that it is no longer empty. 
+        %giveGift
+        \item \emph{giveGift()} \\
+        This method works similar with the one above. It will wait until the queue is no longer full, then add the gift in the buffer and notify that it is no longer full.
+    \end{enumerate}
+    
+    %Reindeer
+    \item \emph{Reindeer} \\
+    Each reindeer acts as a thread, so it can take function independently of every other reindeer. The class contains a unique identifier of each elf, the list of factories, so it can choose from which to take the gifts, and the \emph{GiftBuffer}, so it can send the presents.
+    \begin{enumerate}
+        %Reindeer()
+        \item \emph{Reindeer(int id, GiftBuffer giftBuffer, Factory factories[])} \\
+        The constructor will take the list of all the factories, the buffer and an id to uniquely identify the work of each reindeer. 
+        %run
+        \item \emph{run()} \\
+        The overwrite of the method will try to take the gifts from a factory and them sent them to Santa. After each operation, the reindeer will rest for 10 to 30 milliseconds.
+        %getGiftFromFactory()
+        \item \emph{getGiftFromFactory()} \\
+        Through this function the reindeer will choose a random factory from the existing ones and request the gifts from it. 
+        % giveGiftToSanta(int gift)
+        \item \emph{giveGiftToSanta(int gift)} \\
+        This function adds the gift through the buffer and then sents them to santa via a TCP protocol.
+        % CPClient(String message)
+        \item \emph{TCPClient(String message)} \\
+        This function contains the TCP protocol needed on the client's side, so that it can connect to the server and send its message. 
+    \end{enumerate}
+    
+    %ElfSpawner
+    \item \emph{ElfSpawner} \\
+    This class will try to create a new elf every 500 to 1000 milliseconds. It contains the \emph{factory} in which it will spawn the new elf, so it can easily obtain the necessary info, such as the size of the factory. 
+    \begin{enumerate}
+        %ElfSpawner(Factory factory)
+        \item \emph{ElfSpawner(Factory factory)} \\
+        The constructor of the class needs the factory it is assigned to. 
+        %run()
+        \item \emph{run()} \\
+        Because it extends the thread, we will need to overwrite the method. Inside this we simply try to call the \emph{spawnElf} function at a random interval between 500 and 1000 milliseconds.
+        %spawnElf()
+        \item \emph{SpawnElf()} \\
+        The first thing that needs to be done when spawning an elf is to lock the access to the factory, so that no alterations are made to it (such as the elves moving and thus not being certain if a position is available or not). If we still can add elves (the number does not exceed half of the factory's size) then we will ask the factory to create a new elf. We will also need to lock the counter for the total number of elves. If we can successfully add a new elf, the \emph{noTotalElves} from the \emph{Workshop} is increased. At the end the two locks are unlocked. 
+    \end{enumerate}
+    
+    %Factory
+    \item \emph{Factory} \\
+    Each factory is defined by its \emph{id}, \emph{size} and a \emph{map} through which we decide whether a certain position is occupied or not. Along with these variables, we have the locks for the list of elves, gifts and the factory itself, as well as a semaphore for the reindeer trying to take the gifts. This class extends the class \emph{Thread} and takes care of the creation and movement of the elves. 
+    \begin{enumerate}
+        %Factory(int id, int size)
+        \item \emph{Factory(int id, int size)} \\
+        The factory is defined by its unique identifier and its size. The \emph{map} is a matrix, at first having each field equal to false, i.e. no space is occupied. 
+        %run() 
+        \item \emph{run()} \\
+        Because the class is a thread, we will need to refactor the run method. In this case, the purpose of this thread is to ask the elves for their position every 3 seconds. 
+        %createElf()
+        \item \emph{createElf()} \\
+        Firstly, we must lock the factory, so no other thread can alter the state of the map. After that, we generate a two random numbers, and if the given position is available, we will create a new elf at said position and add it to the list. At the end the lock is lifted. This function is called inside the \emph{ElfSpawner} and signals if an elf was created or not. 
+        %moveElf()
+        \item \emph{moveElf(Elf elf)} \\
+        This function is called inside the \emph{Elf} thread, and decides whether the elf can move into a direction or it will stop and wait for an adjacent place to become available. It will take the elf information, lock the factory and check if it can move in one of the four direction. If a direction was found, it will update the map, create a new gift and call the \emph{askElvesForPosition()} method. At the end it will unlock the factory. 
+        %askElvesForPosition()
+        \item \emph{askElvesForPosition()} \\
+        Because this method needs access to the list of elves, we will need to lock the factory (so no other elf moves or is created), the list of elves (so it cannot be altered by other thread) and the list of gifts. We will iterate through the list of elves and ask each individual to report its position. At the end the locks are removed. 
+        %getGift()
+        \item \emph{getGift()} \\
+        Inside this method, the \emph{reindeerSemaphore} will try to acquire access. If it is successful, the list of presents is locked, the last gift is removed and then the list is unlocked and the semaphore released. 
+        %createGift(int gift, int ElfId)
+        \item \emph{createGift(int gift, int ElfId)} \\
+        Since we want to modify the list of gifts, we will need to lock it. After that, the new gift is added to the list, the message is printed and the list is unlocked. 
+        %getFactoryLock()
+        \item \emph{getFactoryLock()} \\
+        Returns the lock of the factory, so no alterations are made to it at certain points. 
+        %getNoElves()
+        \item \emph{getNoElves} \\
+        Return the total number of elves currently working in the factory. 
+        %getSize()
+        \item  \emph{getSize()} \\
+        Returns the size of the factory map.
+        %getFactoryId()
+        \item \emph{getFactoryId()} \\
+        Returns the \emph{id} of the factory.
+        %canMoveLeft(int X, int Y)
+        \item \emph{canMoveLeft(int X, int Y)} \\
+        Checks if the elf can move to the left of the position given by X and Y.
+        %canMoveRight(int X, int Y)
+        \item \emph{canMoveRight(int X, int Y)} \\
+        Checks if the elf can move to the right of the position given by X and Y.
+        %canMoveUp(int X, int Y)
+        \item \emph{canMoveUp(int X, int Y)} \\
+        Checks if the elf can move up from the position given by X and Y.
+        %canMoveDown(int X, int Y)
+        \item \emph{canMoveDown(int X, int Y)} \\
+        Checks if the elf can move down from the position given by X and Y.
+    \end{enumerate}
+    
+    %Elf
+    \item \emph{Elf} \\
+    Every elf is represented through its unique identifier, its coordinates and the factory it is assigned to. It extends the class \emph{Thread} so the \emph{run} method will be refactored.
+    \begin{enumerate}
+        %Elf(int id, int X, int Y, Factory factory)
+        \item \emph{Elf(int id, int X, int Y, Factory factory)} \\
+        Every elf will receive an id, the coordinates at which is spawned and the factory in which it will work. 
+        %run()
+        \item \emph{run()} \\
+        Inside this method it will update the gift and then the factory will try to move the elf at another position, by calling the function \emph{moveElf()} on this elf.
+        %pauseWork()
+        \item \emph{pauseWork()} \\
+        Whenever an alf is surrounded (all adjacend positions are blocked) it will stop working for 10 to 50 milliseconds. If the path is still blocked, the function will be called again, untill a path becomes availanble. 
+        %updatePosition(int newX, int newY) 
+        \item \emph{updatePosition(int newX, int newY)} \\
+        Updates the coordinates of the elf to match the ones received from the function.
+        %getElfId()
+        \item \emph{getElfId()} \\
+        Returns the \emph{id} of the elf.
+        %getXCoordinate()
+        \item \emph{getXCoordinate()} \\
+        Returns the \emph{X} coordinate of the elf.
+        %getYCoordinate()
+        \item \emph{getYCoordinate()} \\
+        Returns the \emph{Y} coordinate of the elf.
+        %getGift()
+        \item \emph{getGift} \\
+        Each gift is identified as a multiple of the \emph{id} of the elf. The function returns the current value of the gift. 
+        %reportPosition()
+        \item \emph{reportPosition()} \\
+        Simply prints the message with the current position of the elf. 
+        %reportSpawnPosition()
+        \item \emph{reportSpawnPosition()} \\
+        It prints in the console a message with the position at which the elf was created. 
+    \end{enumerate}
+    
+    %Coordinates
+    \item \emph{Coordinates} \\
+    This class contains the \emph{X} and \emph{Y} coordinates of the elf. 
+    \begin{enumerate}
+        \item \emph{Coordinates(int x, int y)} \\
+        Constructor of the class, taking the \emph{X} and \emph{Y} values. 
+    \end{enumerate}
+\end{enumerate}
+
+Regarding the connection to the server, we have inside the TCPServer package two classes. 
+
+\begin{enumerate}
+    \item \emph{TCPServer} \\
+    This class contains the \emph{main()} method of the class and is used to open the connection and allow the client to send data. 
+    \item \emph{Connection} \\
+    This class extends the \emph{Thread} and its purpose is to manage the input and output data. 
+    \begin{enumerate}
+        \item \emph{Connection(Socket aClientSocket)} \\
+        The constructor takes the socket and uses it to initialize the input and output data streams. 
+        \item \emph{run()} \\
+        This is the overwrite of the method \emph{run()} from the thread, and it is used to read and write the data. 
+    \end{enumerate}
+\end{enumerate}
+
+
+\section{Extra tasks}
+
+Below can be found the information regarding each of the extra tasks. Each extra task was created from the \emph{Common} project, where additional classes or functions have been added. It should be noted that the protocol and the connection to the server are included for each project. The client's side is placed inside the \emph{Reindeer} class, and the server's side is in the package \emph{Server}.
+
+\subsection{You can now retire an elf}
+The first extra task asks us to create a new thread, with the purpose of randomly retiring an elf. The said elf must be removed from the factory (in a thread-safe way, similar to adding an elf to a factory)
+
+The task is solved by creating a new class, \emph{ElfRetirement}, which will extend the class \emph{Thread}. We will create a semaphore, placed in the \emph{Workshop}, because we want to access it regardless of the factory in which the elf is working. The thread for the retirement will also be created and started inside the \emph{Workshop}, and its purpose is to relsease the semaphore and sleep for a certain time.
+
+Additional alterations must be made within the \emph{Elf} and \emph{Factory} classes. Because we want to carefully remove the elf, we will create a method inside the \emph{Factory} to ensure that is was removed without causing problems. After that, the method will be called in the method will be called by the elf if it manages to acquire permit from the semaphore. So, the alterations of the code are: 
+\begin{itemize}
+    \item create the class \emph{ElfRetirement} 
+    \begin{itemize}
+        \item in the \emph{run()} method the semaphore will be released and then the thread will sleep for a given time.
+    \end{itemize}
+    \item in \emph{Workshop} 
+    \begin{itemize}
+        \item create a \emph{semaphore} with 0 permits, so it can only allow access to one thread at a time.
+        \item initialize and run the \emph{ElfRetirement} thread.
+    \end{itemize}
+    \item in the \emph{Factory} class
+    \begin{itemize}
+        \item create the \emph{retireElf()} method, which will lock the factory and list of elves, remove the elf from the list, clear the position in the factory map and print a message in the console. 
+    \end{itemize}
+    
+    \item in the \emph{Elf} class 
+    \begin{itemize}
+        \item in the \emph{run()} method the elf will try to acqiuire the semaphore. If it is granted access, then it will cal the \emph{retireElf()} method to be released. 
+    \end{itemize}
+\end{itemize}
+
+\subsection{You can give give an elf time to sleep}
+The program must now be able to send an elf to sleep if it steps on the diagonal. When all the elves have frozen on the diagonal, they will all wake up and continue moving. This should be recognized as a form of barrier synchronization that can be achieved using N + 1 semaphores: one common barrier semaphore, which elf threads release when they reach the synchronization point, and an array of “continue” semaphores, indexed by thread, which threads acquire in order to continue beyond the barrier.
+
+In order to achieve this task, a new class must be crated, containing the list of barriers and the common barrier. A lock will be needed in order to ensure that we can safely add a new semaphore to the list. The class \emph{DiagonalBarrier} will encapsulate this information, and will have a method \emph{acquire()} which will create a new semaphore every time an elf steps on the diagonal. If all the elves are on the diagonal, then they are released. 
+
+Due to the fact that we want the \emph{DiagonalBarrier} to act on one factory at a time, we will need to add it as a private variable to the factory. It will also be added to the class \emph{Elf} and sent through a setter every time an elf is created. Then, if an elf moved and its coordinates are on the diagonal, the elf will acquire the semaphore.
+
+Taking all of these into consideration, the alterations of the code are: 
+
+\begin{itemize}
+    \item create a class \emph{DiagonalSemaphore} 
+    \begin{itemize}
+        \item the constructor \emph{DiagonalSemaphore(int size)} will need size, so as to set the dimension of the semaphores to size/2 (because we have a maximum of N/2 elves in a factory).
+        \item the method \emph{acquire(int elfId)} manages the semaphores. The id of the elf is passed as information so we know which elf is sleeping. Each arrival of an elf will imply creating a new semaphore and adding it to the list of semaphores. The elf will stop moving until all other elves arrive on the diagonal, case in which all the barriers in the list will be released.
+    \end{itemize}
+    
+    \item in the class \emph{Factory}
+    \begin{itemize}
+        \item create a private variable of \emph{DiagonalSemaphore} and initialize it. The class will be given to the elf at its creation through a setter. 
+    \end{itemize}
+    
+    \item in class \emph{Elf}
+    \begin{itemize}
+        \item create a private variable of the \emph{DiagonalSemaphore} set from the \emph{Factory}. 
+        \item in the \emph{run()} method, it will be checked that after the elf moved it is on the diagonal. If it is it will acquire permit to the \emph{DiagonalSemaphore}.
+    \end{itemize}
+\end{itemize}
+
+\subsection{Sleeping elves revisited}
+The package java.util.concurrent includes the class CyclicBarrier, which provides more convenient
+means to achieve barrier synchronization. Rewrite the program from the previous exercise using this
+class instead of semaphores.
+
+Because we are going to use and already existing class, we will no longer need to add any other class to the base project. Due to the fact that we want the barrier to affect each individual factory, we will need to create it inside the factory and then send it to the elf so that it can try to acquire it if necessary. As such, the modifications of the code are:
+
+\begin{itemize}
+    \item in the class \emph{Factory}
+    \begin{itemize}
+        \item create a private variable of type \emph{CyclicBarrier} and initialize it, sending in the constructor only half of the factory size.
+        \item each elf from the factory will receive the barrier through a setter, immediately after they are created.
+    \end{itemize}
+    
+    \item in the class \emph{Elf} 
+    \begin{itemize}
+        \item create a private variable of type \emph{CyclicBarrier}, set from the factory.
+        \item in the \emph{run()} method, if the elf moved on the diagonal, then the barrier will be told to await. The elf will sleep until all other elves will arrive on the diagonal, after which they will all be woken by the barrier. 
+    \end{itemize}
+    
+\end{itemize}
+
+\subsection{Your own cyclic barrier}
+Now for a harder exercise: implement the body of your own class CyclicBarrier which provides similar
+features as the Java class of the same name. The parameter parties are the number of threads that need to reach the barrier before they are all allowed to continue. Write the whole class and then use it to solve the sleeping elf problem again.
+
+To solve this task, we will need to create a new class, \emph{MyCyclicBarrier}, which will contain a \emph{counter} to see how many thread have acquired it, \emph{parties}, the maximum number of threads using the barrier, and two semaphores. After the class is created, we will use it the same as in the previous examples. We will add it in the factory and set it in the elf. So, the alterations of the code are: 
+
+\begin{itemize}
+    \item create the class \emph{MyCyclicBarrier}
+    \begin{itemize}
+        \item the constructor \emph{MyCyclicBarrier(int parties)} will actually take half of the factory size, because that is the maximum number of elves allowed.
+        \item the method \emph{await()} will check if the number of threads currently using the barrier is less than the number of parties (i.e. if all the elves are on the diagonal or not). If they are not, they will acquire the blocking semaphore. In case all elves are on the diagonal, they will be released and the count will be reset. 
+    \end{itemize}
+    
+    \item in the \emph{Factory} class
+    \begin{itemize}
+        \item we will create a private variable of type \emph{MyCyclicBarrier} and give the half the factory size.
+        \item send the barrier to the elf through a setter, as soon as it is created. 
+    \end{itemize}
+    
+    \item in the class \emph{Elf}
+    \begin{itemize}
+        \item we will create a private variable of type \emph{MyCyclicBarrier} which is set through the factory
+        \item if the elf steps on the diagonal, the \emph{await()} method will be called, and the elf will stop working untill it will be released. 
+    \end{itemize}
+\end{itemize}
+
+\section{Output Data}
+Due to the fact that the program will continue to run until we stop it, we cannot retrieve any data regarding the performance of it. What we can gather is how the threads work and if the information is transfer ed correctly from one another.
+
+\subsection{Common project}
+If we run the common project, we will see an output like: 
+
+
+\begin{lstlisting}[language=Java, caption= Common Output]
+*********************************
+The workshop has 2 factories	*
+The workshop has 17 reindeers	*
+Factory 1 has N = 198	    	*
+Factory 2 has N = 498	    	*
+*********************************
+Spawned Elf #1 at (98,57) in Factory #1
+Gift ~1~ was created by Elf #1
+Elf #1 is at (98,58) in Factory #1
+Reindeer #5 received gift ~1~
+Spawned Elf #2 at (264,340) in Factory #2
+Gift ~2~ was created by Elf #2
+Elf #2 is at (264,341) in Factory #2
+Retired Elf #1 from Factory #1
+Reindeer #10 received gift ~2~
+Received: Santa received gift ~2~ from Reindeer  #10
+Received: Santa received gift ~1~ from Reindeer  #5
+Gift ~4~ was created by Elf #2
+Elf #2 is at (264,342) in Factory #2
+Reindeer #17 received gift ~4~
+Received: Santa received gift ~4~ from Reindeer  #17
+Retired Elf #2 from Factory #2
+Spawned Elf #3 at (69,344) in Factory #2
+Gift ~3~ was created by Elf #3
+Elf #3 is at (69,345) in Factory #2
+Reindeer #2 received gift ~3~
+Received: Santa received gift ~3~ from Reindeer  #2
+Gift ~6~ was created by Elf #3
+Elf #3 is at (69,346) in Factory #2
+Reindeer #8 received gift ~6~
+Received: Santa received gift ~6~ from Reindeer  #8
+Gift ~9~ was created by Elf #3
+Elf #3 is at (69,347) in Factory #2
+Reindeer #16 received gift ~9~
+Received: Santa received gift ~9~ from Reindeer  #16
+Gift ~12~ was created by Elf #3
+Elf #3 is at (69,348) in Factory #2
+Reindeer #9 received gift ~12~
+\end{lstlisting}
+
+We can see that it will randomly create two factories and seventeen reindeer, and assign a random size to each factory. After that, the first elf is created and assigned to the first fabric. It creates the first gift and the fifth reindeer takes it. On lines 16 and 17 we can see the connection to the server is active and the gifts have been received. The program will continue to work until it is stopped. 
+
+\subsection{Retiring elves}
+For the first task, we should be able to observe a new message appearing in the console, and that is that a random elf has been retired. After its retirement, the elf should not be found in the fabric, it should not report its position or create any gifts, because it is removed. If we run the code we will obtain: 
+
+\begin{lstlisting}[language=Java, caption= Task 1 output]
+*********************************
+The workshop has 4 factories	*
+The workshop has 15 reindeers	*
+Factory 1 has N = 200	    	*
+Factory 2 has N = 371	    	*
+Factory 3 has N = 355	    	*
+Factory 4 has N = 433	    	*
+*********************************
+Spawned Elf #1 at (373,23) in Factory #4
+Gift ~1~ was created by Elf #1
+Elf #1 is at (373,24) in Factory #4
+Reindeer #4 received gift ~1~
+Retired Elf #1 from Factory #4
+Received: Santa received gift ~1~ from Reindeer  #4
+Spawned Elf #2 at (174,205) in Factory #3
+Gift ~2~ was created by Elf #2
+Elf #2 is at (174,206) in Factory #3
+Reindeer #12 received gift ~2~
+Received: Santa received gift ~2~ from Reindeer  #12
+Retired Elf #2 from Factory #3
+Spawned Elf #3 at (128,50) in Factory #1
+Gift ~3~ was created by Elf #3
+Elf #3 is at (128,51) in Factory #1
+Reindeer #7 received gift ~3~
+Received: Santa received gift ~3~ from Reindeer  #7
+Gift ~6~ was created by Elf #3
+Elf #3 is at (128,52) in Factory #1
+Reindeer #8 received gift ~6~
+Received: Santa received gift ~6~ from Reindeer  #8
+Spawned Elf #4 at (248,258) in Factory #2
+Gift ~4~ was created by Elf #4
+Elf #4 is at (248,259) in Factory #2
+Reindeer #8 received gift ~4~
+Received: Santa received gift ~4~ from Reindeer  #8
+Gift ~9~ was created by Elf #3
+Elf #3 is at (128,53) in Factory #1
+Reindeer #4 received gift ~9~
+Received: Santa received gift ~9~ from Reindeer  #4
+Gift ~8~ was created by Elf #4
+\end{lstlisting}
+
+We can see at line 13 that the first elf has been retired, and that after the line, there is no other message involving the first elf. We can conclude that the elf was safely removed and its activity completely stopped.  
+
+\subsection{Barriers and Semaphores}
+For the last three tasks, the outputs will be the same, in that we will be notified in the console when an elf steps on the diagonal and is sent to sleep. Because it is nearly impossible to see on a matrix of 100 rows or more when an elf arrives on the diagonal, a test was conducted for a factory with the size of 3. 
+
+
+\begin{lstlisting}[language=Java, caption= Last three tasks output]
+*********************************
+The workshop has 1 factories	*
+The workshop has 16 reindeers	*
+Factory 1 has N = 3	        	*
+*********************************
+Spawned Elf #1 at (2,1) in Factory #1
+Gift ~1~ was created by Elf #1
+Elf #1 is at (2,2) in Factory #1
+Elf1 is sleeping on the diagonal
+Elf 1 woke up from the diagonal
+Reindeer #5 received gift ~1~
+Gift ~2~ was created by Elf #1
+Elf #1 is at (1,2) in Factory #1
+Reindeer #10 received gift ~2~
+Received: Santa received gift ~1~ from Reindeer  #5
+Received: Santa received gift ~2~ from Reindeer  #10
+\end{lstlisting}
+
+The first elf spawned near the diagonal and then moved on it. It was sent to sleep, and quickly woke up, because in this case it is the maximum number of elves allowed in the factory. The gifts are send and received as usual and no other problems occur while running. 
+
+\section{Conclusions}
+This proved to be quite a challenging task, because it required carefully dividing each task into multiple smaller task, and trying to ensure they work together flawlessly. As I did not have much prior experience with concurrent programs, I needed to begin by gathering as much information related to my problem as I could. 
+
+The main challenge was organizing the project in such a way that the common part could remain the same for all the extra tasks. A key part of the project was establishing the locks. Because I had multiple threads trying to access the same object at the same time, it was crucial that I only allowed one thread to use it, otherwise the values would not correspond.
+
+Apart from all of these challenges, the semaphores proved to be difficult at first, but by the end of task 4 I think I got a better understanding of them. And this is something I can assert for all parts of the project. Although it was laborious and demanding, being able to solve it to the end helped me learn a lot of new concepts and ideas that will certainly be practical and applicable in the future. 
+
+
+%Bibliography
+\begin{thebibliography}{9}
+
+	\bibitem{aima2010}
+	  Jeff Magee and Jeff Kramer,
+	  \emph{Concurrency: State Models Java Programs}.
+	  John Wiley Sons,
+	  2nd Edition,
+	  2006.
+	  
+	  \bibitem{aima2010}
+	  Scott Oaks and Henry Wong,
+	  \emph{Wong, Java Threads. Understanding and Mastering
+Concurrent Programming.}.
+	  O’Reilly Media,
+	  3rd Edition,
+	  2009.
+
+    \bibitem{aima2010}
+	  M. Ben-Ari,
+	  \emph{Principles of Concurrent and Distributed Programming}.
+	  AddisonWesley,
+	  2006.
+    
+   	\bibitem{tablesOveleaf}
+	 \url{https://docs.oracle.com/javase/7/docs/api/java/util/concurrent/locks/Lock.html},
+	  \emph{Locks},
+	   (accessed at January 14 2022)
+
+   	\bibitem{tablesOveleaf}
+	 \url{https://docs.oracle.com/javase/7/docs/api/java/util/concurrent/Semaphore.html},
+	  \emph{Semaphores},
+	   (accessed at January 14 2022)
+	   
+	 \bibitem{tablesOveleaf}
+	 \url{https://docs.oracle.com/javase/7/docs/api/java/util/concurrent/CyclicBarrier.html},
+	  \emph{Cyclyc Barrier},
+	   (accessed at January 14 2022)
+	   
+\end{thebibliography}
+
+
+\end{document}
